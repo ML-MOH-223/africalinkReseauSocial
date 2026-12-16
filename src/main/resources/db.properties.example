@@ -1,0 +1,6 @@
+# Modèle de configuration de la base de données
+# Copiez ce fichier en db.properties et renseignez votre mot de passe local.
+db.url=jdbc:mysql://localhost:3306/africalink?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Europe/Paris&characterEncoding=UTF-8
+db.user=root
+db.password=MOTDEPASSE_A_CHANGER
+db.driver=com.mysql.cj.jdbc.Driver
