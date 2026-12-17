@@ -4,6 +4,7 @@ import com.africalink.social.model.Evenement;
 import com.africalink.social.model.ParticipationEvenement;
 import com.africalink.social.model.ParticipationEvenementId;
 import com.africalink.social.model.Utilisateur;
+import com.africalink.social.service.EvenementRepository;
 import com.africalink.social.util.DateFormatUtil;
 import com.africalink.social.util.HibernateUtil;
 import org.hibernate.Session;
@@ -18,7 +19,7 @@ import java.util.Set;
 /**
  * DAO pour les événements (`evenements`) et les inscriptions (`participations_evenements`).
  */
-public class EvenementDAO {
+public class EvenementDAO implements EvenementRepository {
 
     public static class EvenementView {
         private final Integer idEvenement;
