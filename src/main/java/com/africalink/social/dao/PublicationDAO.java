@@ -1,5 +1,7 @@
 package com.africalink.social.dao;
 
+import com.africalink.social.model.Abonnement;
+import com.africalink.social.model.AbonnementId;
 import com.africalink.social.model.Commentaire;
 import com.africalink.social.model.Fichier;
 import com.africalink.social.model.MediaPublication;
@@ -8,6 +10,7 @@ import com.africalink.social.model.Publication;
 import com.africalink.social.model.Reaction;
 import com.africalink.social.model.Signalement;
 import com.africalink.social.model.Utilisateur;
+import com.africalink.social.service.MediaAccessRepository;
 import com.africalink.social.util.DateFormatUtil;
 import com.africalink.social.util.HibernateUtil;
 import org.hibernate.Session;
@@ -18,12 +21,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * DAO complet pour les publications, réactions, commentaires et signalements.
  */
-public class PublicationDAO {
+public class PublicationDAO implements MediaAccessRepository {
 
     public static class CommentView {
         private final String auteurNom;
@@ -388,6 +392,37 @@ public class PublicationDAO {
                 tx.rollback();
             }
             throw ex;
+        }
+    }
+
+    @Override
+    public Optional<MediaPublicationAccess> findMediaPublicationAccess(String storedUrl) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Object[] row = session.createQuery(
+                            "SELECT mp.publication.auteur.idUtilisateur, mp.publication.visibilite, mp.fichier.nomFichier "
+                                    + "FROM MediaPublication mp "
+                                    + "WHERE mp.fichier.urlStockage = :url",
+                            Object[].class)
+                    .setParameter("url", storedUrl)
+                    .setMaxResults(1)
+                    .uniqueResult();
+            if (row == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new MediaPublicationAccess(
+                    (Integer) row[0],
+                    (String) row[1],
+                    (String) row[2]));
+        }
+    }
+
+    @Override
+    public boolean isFollower(Integer followerId, Integer authorId) {
+        if (followerId == null || authorId == null) {
+            return false;
+        }
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.get(Abonnement.class, new AbonnementId(followerId, authorId)) != null;
         }
     }
 

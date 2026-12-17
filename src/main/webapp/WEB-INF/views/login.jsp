@@ -5,10 +5,12 @@
 <section class="auth-stage">
     <div class="auth-split-card">
         <aside class="auth-brand-panel">
-            <div class="panel-brand-title">
-                <span class="title-white">AfricaLink</span>
-                <span class="title-orange">Social</span>
-            </div>
+            <a href="${pageContext.request.contextPath}/accueil" class="panel-brand-link" aria-label="Retour à la page d'accueil">
+                <div class="panel-brand-title">
+                    <span class="title-white">AfricaLink</span>
+                    <span class="title-orange">Social</span>
+                </div>
+            </a>
             <p class="panel-tagline">Ensemble pour un impact durable</p>
 
             <ul class="panel-features">
@@ -20,6 +22,13 @@
 
         <div class="auth-form-panel">
             <div class="form-panel-inner">
+                <a href="${pageContext.request.contextPath}/accueil" class="back-home-link">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M19 12H5"/>
+                        <path d="M11 18l-6-6 6-6"/>
+                    </svg>
+                    <span>Retour à l'accueil</span>
+                </a>
                 <h1 class="form-title">Connexion</h1>
 
                 <c:if test="${not empty errorMessage}">

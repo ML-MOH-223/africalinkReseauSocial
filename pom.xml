@@ -22,6 +22,7 @@
         <hibernate.version>6.5.2.Final</hibernate.version>
         <mysql.connector.version>8.4.0</mysql.connector.version>
         <jbcrypt.version>0.4</jbcrypt.version>
+        <junit.version>5.10.2</junit.version>
     </properties>
 
     <dependencies>
@@ -69,6 +70,14 @@
             <groupId>org.mindrot</groupId>
             <artifactId>jbcrypt</artifactId>
             <version>${jbcrypt.version}</version>
+        </dependency>
+
+        <!-- Tests unitaires JUnit 5 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

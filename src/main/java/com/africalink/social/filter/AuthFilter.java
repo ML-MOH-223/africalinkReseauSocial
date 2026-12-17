@@ -13,11 +13,17 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 
 /**
- * Filtre protégeant les pages privées : redirige vers /login si aucun utilisateur n'est en session.
+ * Filtre protégeant les pages privées et les médias utilisateurs :
+ * - Redirige vers /login pour les pages HTML si non connecté ;
+ * - Renvoie 401 Unauthorized pour /media/* si non connecté.
  */
 @WebFilter(
         filterName = "AuthFilter",
-        urlPatterns = {"/fil", "/feed", "/profil", "/profil/*", "/groupes", "/evenements"}
+        urlPatterns = {
+                "/fil", "/feed", "/profil", "/profil/*",
+                "/groupes", "/evenements",
+                "/media/avatars/*", "/media/files/*"
+        }
 )
 public class AuthFilter implements Filter {
 
@@ -29,16 +35,23 @@ public class AuthFilter implements Filter {
 
         HttpSession session = request.getSession(false);
         boolean loggedIn = session != null && session.getAttribute("utilisateur") != null;
+        String servletPath = request.getServletPath();
+        boolean isMediaRequest = servletPath != null && servletPath.startsWith("/media/");
 
         if (!loggedIn) {
-            response.sendRedirect(request.getContextPath() + "/login");
+            if (isMediaRequest) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            } else {
+                response.sendRedirect(request.getContextPath() + "/login");
+            }
             return;
         }
 
-        // Empêche le navigateur d'afficher une page privée en cache après déconnexion
-        response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-        response.setHeader("Pragma", "no-cache");
-        response.setDateHeader("Expires", 0);
+        if (!isMediaRequest) {
+            response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+            response.setHeader("Pragma", "no-cache");
+            response.setDateHeader("Expires", 0);
+        }
 
         chain.doFilter(request, response);
     }

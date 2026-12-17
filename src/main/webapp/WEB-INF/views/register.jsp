@@ -2,8 +2,23 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <jsp:include page="/WEB-INF/views/fragments/header.jsp" />
 
-<section class="auth-stage">
+<section class="auth-stage auth-stage--register">
     <div class="auth-register-card">
+        <div class="register-card-top">
+            <a href="${pageContext.request.contextPath}/accueil" class="back-home-link">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 12H5"/>
+                    <path d="M11 18l-6-6 6-6"/>
+                </svg>
+                <span>Retour à l'accueil</span>
+            </a>
+            <a href="${pageContext.request.contextPath}/accueil" class="register-mini-brand" aria-label="Accueil AfricaLink-Social">
+                <jsp:include page="/WEB-INF/views/fragments/brand-logo.jsp">
+                    <jsp:param name="theme" value="light" />
+                    <jsp:param name="tagline" value="false" />
+                </jsp:include>
+            </a>
+        </div>
         <h1 class="form-title">Créer un compte</h1>
 
         <c:if test="${not empty errorMessage}">

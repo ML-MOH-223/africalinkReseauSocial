@@ -4,7 +4,7 @@
 <footer class="site-footer">
     <div class="container footer-inner">
         <p class="footer-copy">
-            &copy; <%= java.time.Year.now() %> <strong>AfricaLink-Social</strong> — Ensemble pour un impact durable.
+            &copy; <c:out value="${currentYear}" /> <strong>AfricaLink-Social</strong> — Ensemble pour un impact durable.
         </p>
         <nav class="footer-links" aria-label="Liens informatifs">
             <a href="${pageContext.request.contextPath}/a-propos">À propos</a>
@@ -13,9 +13,9 @@
         </nav>
     </div>
 </footer>
-<script src="${pageContext.request.contextPath}/assets/js/validation.js?v=21" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/validation.js?v=23" defer></script>
 <c:if test="${activePage == 'fil' || activePage == 'profil' || activePage == 'groupes' || activePage == 'evenements'}">
-    <script src="${pageContext.request.contextPath}/assets/js/feed.js?v=21" defer></script>
+    <script src="${pageContext.request.contextPath}/assets/js/feed.js?v=23" defer></script>
 </c:if>
 </body>
 </html>

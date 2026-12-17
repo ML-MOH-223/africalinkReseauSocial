@@ -4,6 +4,8 @@ import com.africalink.social.dao.EvenementDAO;
 import com.africalink.social.dao.PublicationDAO;
 import com.africalink.social.dao.SocialDAO;
 import com.africalink.social.model.Utilisateur;
+import com.africalink.social.service.AuthException;
+import com.africalink.social.service.MediaStorageService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -15,11 +17,6 @@ import jakarta.servlet.http.Part;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.util.Map;
 
 /**
  * Servlet du Fil d'actualité (/fil) connecté aux tables publications, fichiers,
@@ -34,31 +31,17 @@ public class FeedServlet extends HttpServlet {
 
     private static final String FEED_VIEW = "/WEB-INF/views/fil.jsp";
 
-    private static final Map<String, String> ALLOWED_EXTENSIONS = Map.ofEntries(
-            Map.entry(".jpg", "image/jpeg"),
-            Map.entry(".jpeg", "image/jpeg"),
-            Map.entry(".png", "image/png"),
-            Map.entry(".webp", "image/webp"),
-            Map.entry(".gif", "image/gif"),
-            Map.entry(".mp4", "video/mp4"),
-            Map.entry(".webm", "video/webm"),
-            Map.entry(".ogg", "video/ogg"),
-            Map.entry(".mov", "video/quicktime"),
-            Map.entry(".pdf", "application/pdf"),
-            Map.entry(".doc", "application/msword"),
-            Map.entry(".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-            Map.entry(".txt", "text/plain")
-    );
-
     private PublicationDAO publicationDAO;
     private SocialDAO socialDAO;
     private EvenementDAO evenementDAO;
+    private MediaStorageService mediaStorageService;
 
     @Override
     public void init() {
         this.publicationDAO = new PublicationDAO();
         this.socialDAO = new SocialDAO();
         this.evenementDAO = new EvenementDAO();
+        this.mediaStorageService = new MediaStorageService();
     }
 
     @Override
@@ -172,59 +155,38 @@ public class FeedServlet extends HttpServlet {
             return;
         }
 
-        String originalName = null;
-        String storedUrl = null;
-        String mimeType = null;
-        Long fileSize = null;
-
+        MediaStorageService.SavedMedia savedMedia = null;
         if (hasFile) {
-            String submitted = mediaPart.getSubmittedFileName();
-            originalName = submitted == null ? "fichier" : Paths.get(submitted).getFileName().toString();
-            String ext = extractExtension(originalName);
-            if (ext == null || !ALLOWED_EXTENSIONS.containsKey(ext)) {
+            try (InputStream in = mediaPart.getInputStream()) {
+                savedMedia = mediaStorageService.savePublicationMedia(
+                        currentUser.getIdUtilisateur(),
+                        mediaPart.getSubmittedFileName(),
+                        mediaPart.getContentType(),
+                        mediaPart.getSize(),
+                        in);
+            } catch (AuthException ex) {
                 if (session != null) {
-                    session.setAttribute("feedError",
-                            "Format non autorisé. Utilisez une image, une vidéo (MP4/WEBM/MOV) ou un document (PDF/DOC/TXT).");
+                    session.setAttribute("feedError", ex.getMessage());
                 }
                 return;
             }
-
-            mimeType = mediaPart.getContentType();
-            if (mimeType == null || mimeType.isBlank() || "application/octet-stream".equals(mimeType)) {
-                mimeType = ALLOWED_EXTENSIONS.get(ext);
-            }
-            fileSize = mediaPart.getSize();
-
-            Files.createDirectories(MediaFileServlet.MEDIA_DIR);
-            String storedFilename = "media_" + currentUser.getIdUtilisateur() + "_" + System.currentTimeMillis() + ext;
-            Path dest = MediaFileServlet.MEDIA_DIR.resolve(storedFilename);
-            try (InputStream in = mediaPart.getInputStream()) {
-                Files.copy(in, dest, StandardCopyOption.REPLACE_EXISTING);
-            }
-            storedUrl = "/media/files/" + storedFilename;
         }
 
-        String finalContent = hasText ? contenu.trim() : "A partagé un fichier : " + originalName;
+        String finalContent = hasText
+                ? contenu.trim()
+                : "A partagé un fichier : " + savedMedia.originalName();
         publicationDAO.createPublicationWithMedia(
                 currentUser.getIdUtilisateur(),
                 finalContent,
                 visibilite,
-                originalName,
-                storedUrl,
-                mimeType,
-                fileSize);
+                savedMedia != null ? savedMedia.originalName() : null,
+                savedMedia != null ? savedMedia.storedUrl() : null,
+                savedMedia != null ? savedMedia.contentType() : null,
+                savedMedia != null ? savedMedia.sizeBytes() : null);
 
         if (session != null) {
             session.setAttribute("feedFlash", "Votre publication a été enregistrée.");
         }
-    }
-
-    private static String extractExtension(String filename) {
-        int dot = filename.lastIndexOf('.');
-        if (dot < 0 || dot == filename.length() - 1) {
-            return null;
-        }
-        return filename.substring(dot).toLowerCase();
     }
 
     private static Utilisateur getCurrentUser(HttpServletRequest request) {

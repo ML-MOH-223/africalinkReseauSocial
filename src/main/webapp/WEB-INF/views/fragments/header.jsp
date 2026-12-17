@@ -7,7 +7,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><c:out value="${not empty pageTitle ? pageTitle : 'AfricaLink-Social'}" /></title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css?v=21">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/style.css?v=23">
 </head>
 <body class="page-wrapper ${isAppPage ? 'is-app-body' : ''}">
 
