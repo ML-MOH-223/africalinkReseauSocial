@@ -1,13 +1,10 @@
 package com.africalink.social.servlet;
 
-import com.africalink.social.dao.EvenementDAO;
-import com.africalink.social.dao.GroupeDAO;
-import com.africalink.social.dao.PublicationDAO;
-import com.africalink.social.dao.SocialDAO;
 import com.africalink.social.model.ProfilSocial;
 import com.africalink.social.model.Utilisateur;
-import com.africalink.social.service.AuthException;
+import com.africalink.social.service.BusinessException;
 import com.africalink.social.service.MediaStorageService;
+import com.africalink.social.service.ProfilService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -21,8 +18,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Servlet du Profil social (/profil) gérant l'affichage, la modification
- * des informations et le changement de photo de profil (`photo_profil`).
+ * Contrôleur du Profil social (/profil) déléguant toute la logique métier à {@link ProfilService}.
  */
 @WebServlet(name = "ProfilServlet", urlPatterns = {"/profil", "/profil/*"})
 @MultipartConfig(
@@ -33,19 +29,11 @@ public class ProfilServlet extends HttpServlet {
 
     private static final String PROFILE_VIEW = "/WEB-INF/views/profil.jsp";
 
-    private SocialDAO socialDAO;
-    private PublicationDAO publicationDAO;
-    private GroupeDAO groupeDAO;
-    private EvenementDAO evenementDAO;
-    private MediaStorageService mediaStorageService;
+    private ProfilService profilService;
 
     @Override
     public void init() {
-        this.socialDAO = new SocialDAO();
-        this.publicationDAO = new PublicationDAO();
-        this.groupeDAO = new GroupeDAO();
-        this.evenementDAO = new EvenementDAO();
-        this.mediaStorageService = new MediaStorageService();
+        this.profilService = new ProfilService();
     }
 
     @Override
@@ -53,11 +41,11 @@ public class ProfilServlet extends HttpServlet {
             throws ServletException, IOException {
         HttpSession session = request.getSession(false);
         Utilisateur currentUser = (Utilisateur) session.getAttribute("utilisateur");
-        Integer uid = currentUser.getIdUtilisateur();
 
-        ProfilSocial profil = socialDAO.findOrCreateProfil(currentUser);
-        String handle = profil.getPseudo().startsWith("@") ? profil.getPseudo() : "@" + profil.getPseudo();
-        session.setAttribute("userHandle", handle);
+        ProfilService.ProfileData data = profilService.loadProfile(currentUser);
+        ProfilSocial profil = data.profil();
+
+        session.setAttribute("userHandle", data.handle());
         session.setAttribute("userBio", profil.getBiographie() != null ? profil.getBiographie() : "");
         session.setAttribute("userPhotoUrl", profil.getPhotoProfil());
         if (profil.getPaysAffiche() != null && !profil.getPaysAffiche().isBlank()) {
@@ -65,12 +53,12 @@ public class ProfilServlet extends HttpServlet {
         }
 
         request.setAttribute("profilSocial", profil);
-        request.setAttribute("publicationsCount", publicationDAO.countByAuthor(uid));
-        request.setAttribute("followersCount", socialDAO.countFollowers(uid));
-        request.setAttribute("followingCount", socialDAO.countFollowing(uid));
-        request.setAttribute("userPublications", publicationDAO.findByAuthor(uid, uid));
-        request.setAttribute("userGroups", groupeDAO.findUserGroups(uid));
-        request.setAttribute("userEvents", evenementDAO.findUserEvents(uid));
+        request.setAttribute("publicationsCount", data.publicationsCount());
+        request.setAttribute("followersCount", data.followersCount());
+        request.setAttribute("followingCount", data.followingCount());
+        request.setAttribute("userPublications", data.publications());
+        request.setAttribute("userGroups", data.groups());
+        request.setAttribute("userEvents", data.events());
         request.setAttribute("activePage", "profil");
         request.setAttribute("pageTitle", "Mon profil — AfricaLink-Social");
 
@@ -84,37 +72,51 @@ public class ProfilServlet extends HttpServlet {
         HttpSession session = request.getSession(false);
         Utilisateur currentUser = (Utilisateur) session.getAttribute("utilisateur");
 
-        String action = request.getParameter("action");
+        String action;
+        try {
+            action = request.getParameter("action");
+        } catch (IllegalStateException ex) {
+            session.setAttribute("profileError", MediaStorageService.ERROR_AVATAR_TOO_LARGE);
+            response.sendRedirect(request.getContextPath() + "/profil");
+            return;
+        }
         if ("uploadPhoto".equals(action)) {
             handlePhotoUpload(request, session, currentUser);
             response.sendRedirect(request.getContextPath() + "/profil");
             return;
         }
 
-        String prenom = request.getParameter("prenom");
-        String nom = request.getParameter("nom");
-        String pseudo = request.getParameter("handle");
-        String country = request.getParameter("country");
-        String bio = request.getParameter("bio");
+        try {
+            ProfilService.UpdatedProfile updatedProfile = profilService.updateProfil(
+                    currentUser.getIdUtilisateur(),
+                    request.getParameter("prenom"),
+                    request.getParameter("nom"),
+                    request.getParameter("handle"),
+                    request.getParameter("country"),
+                    request.getParameter("bio"));
 
-        Utilisateur updated = socialDAO.updateProfil(
-                currentUser.getIdUtilisateur(), prenom, nom, pseudo, country, bio);
+            Utilisateur updated = updatedProfile.utilisateur();
+            session.setAttribute("utilisateur", updated);
+            session.setAttribute("userFullName", updated.getNomComplet());
+            session.setAttribute("userInitials", updated.getInitiales());
+            session.setAttribute("userCountry", updated.getPays() != null ? updated.getPays() : "");
+            session.setAttribute("userHandle", updatedProfile.handle());
+            session.setAttribute("userBio",
+                    updatedProfile.profil().getBiographie() != null ? updatedProfile.profil().getBiographie() : "");
 
-        session.setAttribute("utilisateur", updated);
-        session.setAttribute("userFullName", updated.getNomComplet());
-        session.setAttribute("userInitials", updated.getInitiales());
-        session.setAttribute("userCountry", updated.getPays() != null ? updated.getPays() : "");
-
-        // Permet aussi de changer la photo directement depuis le formulaire Modifier le profil
-        if (request.getContentType() != null && request.getContentType().toLowerCase().startsWith("multipart/")) {
-            Part photoPart = request.getPart("photoFile");
-            if (photoPart != null && photoPart.getSize() > 0) {
-                saveUploadedPhoto(photoPart, session, currentUser);
+            // Permet aussi de changer la photo directement depuis le formulaire Modifier le profil
+            if (request.getContentType() != null && request.getContentType().toLowerCase().startsWith("multipart/")) {
+                Part photoPart = extractPhotoPart(request, session);
+                if (photoPart != null && photoPart.getSize() > 0) {
+                    saveUploadedPhoto(photoPart, session, currentUser);
+                }
             }
-        }
 
-        if (session.getAttribute("profileError") == null) {
-            session.setAttribute("profileFlash", "Profil mis à jour et enregistré en base de données.");
+            if (session.getAttribute("profileError") == null) {
+                session.setAttribute("profileFlash", "Profil mis à jour et enregistré en base de données.");
+            }
+        } catch (BusinessException ex) {
+            session.setAttribute("profileError", ex.getMessage());
         }
 
         response.sendRedirect(request.getContextPath() + "/profil");
@@ -122,7 +124,10 @@ public class ProfilServlet extends HttpServlet {
 
     private void handlePhotoUpload(HttpServletRequest request, HttpSession session, Utilisateur currentUser)
             throws ServletException, IOException {
-        Part photoPart = request.getPart("photoFile");
+        Part photoPart = extractPhotoPart(request, session);
+        if (session.getAttribute("profileError") != null) {
+            return;
+        }
         if (photoPart == null || photoPart.getSize() == 0) {
             session.setAttribute("profileError", "Veuillez sélectionner une image (JPG, PNG, WEBP ou GIF).");
             return;
@@ -132,15 +137,24 @@ public class ProfilServlet extends HttpServlet {
         }
     }
 
+    private Part extractPhotoPart(HttpServletRequest request, HttpSession session)
+            throws ServletException, IOException {
+        try {
+            return request.getPart("photoFile");
+        } catch (IllegalStateException ex) {
+            session.setAttribute("profileError", MediaStorageService.ERROR_AVATAR_TOO_LARGE);
+            return null;
+        }
+    }
+
     private boolean saveUploadedPhoto(Part photoPart, HttpSession session, Utilisateur currentUser)
             throws IOException {
         try (InputStream in = photoPart.getInputStream()) {
-            String photoUrl = mediaStorageService.saveAvatar(
-                    currentUser.getIdUtilisateur(), photoPart.getContentType(), in);
-            socialDAO.updatePhotoProfil(currentUser.getIdUtilisateur(), photoUrl);
+            String photoUrl = profilService.updatePhotoProfil(
+                    currentUser.getIdUtilisateur(), photoPart.getContentType(), photoPart.getSize(), in);
             session.setAttribute("userPhotoUrl", photoUrl);
             return true;
-        } catch (AuthException ex) {
+        } catch (BusinessException ex) {
             session.setAttribute("profileError", ex.getMessage());
             return false;
         }

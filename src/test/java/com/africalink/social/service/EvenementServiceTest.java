@@ -1,6 +1,6 @@
 package com.africalink.social.service;
 
-import com.africalink.social.dao.EvenementDAO;
+import com.africalink.social.dto.EvenementView;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -111,17 +111,17 @@ class EvenementServiceTest {
         Integer lastToggleUserId;
 
         @Override
-        public List<EvenementDAO.EvenementView> findAllEvents(Integer currentUserId) {
+        public List<EvenementView> findAllEvents(Integer currentUserId) {
             return List.of();
         }
 
         @Override
-        public List<EvenementDAO.EvenementView> findUpcomingEvents(Integer currentUserId, int limit) {
+        public List<EvenementView> findUpcomingEvents(Integer currentUserId, int limit) {
             return List.of();
         }
 
         @Override
-        public List<EvenementDAO.EvenementView> findUserEvents(Integer userId) {
+        public List<EvenementView> findUserEvents(Integer userId) {
             return List.of();
         }
 

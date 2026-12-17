@@ -1,6 +1,6 @@
 package com.africalink.social.service;
 
-import com.africalink.social.dao.EvenementDAO;
+import com.africalink.social.dto.EvenementView;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -10,11 +10,11 @@ import java.util.List;
  */
 public interface EvenementRepository {
 
-    List<EvenementDAO.EvenementView> findAllEvents(Integer currentUserId);
+    List<EvenementView> findAllEvents(Integer currentUserId);
 
-    List<EvenementDAO.EvenementView> findUpcomingEvents(Integer currentUserId, int limit);
+    List<EvenementView> findUpcomingEvents(Integer currentUserId, int limit);
 
-    List<EvenementDAO.EvenementView> findUserEvents(Integer userId);
+    List<EvenementView> findUserEvents(Integer userId);
 
     void createEvent(Integer organizerId, String nom, String description,
                      String lieu, String urlEnLigne, LocalDateTime dateDebut, LocalDateTime dateFin);

@@ -45,6 +45,7 @@
                         </span>
                         <span class="story-label"><c:out value="${s.nomCourt}" /></span>
                         <form action="${pageContext.request.contextPath}/fil" method="post">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <input type="hidden" name="action" value="follow">
                             <input type="hidden" name="targetUserId" value="${s.idUtilisateur}">
                             <button type="submit" class="story-follow-chip ${s.followed ? 'is-following' : ''}">
@@ -58,10 +59,11 @@
 
         <!-- Boîte de publication moderne (Photo / Vidéo / Fichier + Emoji + Visibilité) -->
         <div class="modern-composer-card" id="composerCard">
-            <form action="${pageContext.request.contextPath}/fil"
+            <form action="${pageContext.request.contextPath}/fil?csrfToken=${sessionScope.csrfToken}"
                   method="post"
                   enctype="multipart/form-data"
                   class="composer-form">
+                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                 <input type="hidden" name="action" value="publish">
                 <div class="composer-top">
                     <span class="avatar-circle avatar-user">
@@ -247,6 +249,7 @@
                                         <form action="${pageContext.request.contextPath}/fil"
                                               method="post"
                                               onsubmit="return confirm('Voulez-vous vraiment supprimer cette publication ?');">
+                                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                             <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="publicationId" value="${pub.idPublication}">
                                             <button type="submit" class="icon-action-btn icon-action-btn--danger" title="Supprimer la publication" aria-label="Supprimer la publication">
@@ -261,6 +264,7 @@
                                     </c:when>
                                     <c:otherwise>
                                         <form action="${pageContext.request.contextPath}/fil" method="post">
+                                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                             <input type="hidden" name="action" value="report">
                                             <input type="hidden" name="publicationId" value="${pub.idPublication}">
                                             <button type="submit" class="report-btn" title="Signaler cette publication">
@@ -279,6 +283,7 @@
 
                         <c:if test="${pub.auteurId == sessionScope.utilisateur.idUtilisateur}">
                             <form action="${pageContext.request.contextPath}/fil" method="post" class="post-edit-form is-hidden">
+                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                 <input type="hidden" name="action" value="update">
                                 <input type="hidden" name="publicationId" value="${pub.idPublication}">
                                 <textarea name="contenu" rows="2" required><c:out value="${pub.contenu}" /></textarea>
@@ -299,6 +304,7 @@
                         <div class="modern-card-footer">
                             <div class="post-actions">
                                 <form action="${pageContext.request.contextPath}/fil" method="post">
+                                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                     <input type="hidden" name="action" value="react">
                                     <input type="hidden" name="publicationId" value="${pub.idPublication}">
                                     <button type="submit" class="post-action-btn ${pub.likedByMe ? 'is-liked' : ''}">
@@ -338,6 +344,7 @@
                         </c:if>
 
                         <form action="${pageContext.request.contextPath}/fil" method="post" class="comment-form is-hidden">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <input type="hidden" name="action" value="comment">
                             <input type="hidden" name="publicationId" value="${pub.idPublication}">
                             <input type="text" name="contenu" placeholder="Écrire un commentaire..." aria-label="Écrire un commentaire" required>

@@ -1,10 +1,12 @@
 package com.africalink.social.dao;
 
+import com.africalink.social.dto.SuggestionView;
 import com.africalink.social.model.Abonnement;
 import com.africalink.social.model.AbonnementId;
 import com.africalink.social.model.ProfilSocial;
 import com.africalink.social.model.StatutUtilisateur;
 import com.africalink.social.model.Utilisateur;
+import com.africalink.social.service.SocialRepository;
 import com.africalink.social.util.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -17,37 +19,7 @@ import java.util.Set;
 /**
  * DAO pour les profils sociaux (`profils_sociaux`) et les abonnements (`abonnements`).
  */
-public class SocialDAO {
-
-    public static class SuggestionView {
-        private final Integer idUtilisateur;
-        private final String nomCourt;
-        private final String initiales;
-        private final boolean followed;
-
-        public SuggestionView(Integer idUtilisateur, String nomCourt, String initiales, boolean followed) {
-            this.idUtilisateur = idUtilisateur;
-            this.nomCourt = nomCourt;
-            this.initiales = initiales;
-            this.followed = followed;
-        }
-
-        public Integer getIdUtilisateur() {
-            return idUtilisateur;
-        }
-
-        public String getNomCourt() {
-            return nomCourt;
-        }
-
-        public String getInitiales() {
-            return initiales;
-        }
-
-        public boolean isFollowed() {
-            return followed;
-        }
-    }
+public class SocialDAO implements SocialRepository {
 
     public ProfilSocial findOrCreateProfil(Utilisateur utilisateur) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
@@ -81,6 +53,24 @@ public class SocialDAO {
         }
     }
 
+    @Override
+    public boolean isPseudoTakenByOther(String pseudo, Integer currentUserId) {
+        if (pseudo == null || pseudo.isBlank()) {
+            return false;
+        }
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Long duplicate = session.createQuery(
+                            "SELECT COUNT(ps.idProfilSocial) FROM ProfilSocial ps "
+                                    + "WHERE LOWER(ps.pseudo) = LOWER(:pseudo) AND ps.utilisateur.idUtilisateur <> :uid",
+                            Long.class)
+                    .setParameter("pseudo", pseudo.trim())
+                    .setParameter("uid", currentUserId)
+                    .uniqueResult();
+            return duplicate != null && duplicate > 0;
+        }
+    }
+
+    @Override
     public Utilisateur updateProfil(Integer userId, String prenom, String nom,
                                     String pseudo, String pays, String biographie) {
         Transaction tx = null;
@@ -197,24 +187,31 @@ public class SocialDAO {
         }
     }
 
+    @Override
     public boolean isFollowing(Integer followerId, Integer targetId) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return session.get(Abonnement.class, new AbonnementId(followerId, targetId)) != null;
         }
     }
 
-    public void toggleFollow(Integer followerId, Integer targetId) {
-        if (followerId == null || targetId == null || followerId.equals(targetId)) {
-            return;
+    @Override
+    public boolean isActiveUser(Integer userId) {
+        if (userId == null) {
+            return false;
         }
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Utilisateur user = session.get(Utilisateur.class, userId);
+            return user != null && user.getStatut() == StatutUtilisateur.actif;
+        }
+    }
+
+    @Override
+    public void addFollow(Integer followerId, Integer targetId) {
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
             AbonnementId id = new AbonnementId(followerId, targetId);
-            Abonnement existing = session.get(Abonnement.class, id);
-            if (existing != null) {
-                session.remove(existing);
-            } else {
+            if (session.get(Abonnement.class, id) == null) {
                 session.persist(new Abonnement(followerId, targetId));
             }
             tx.commit();
@@ -226,6 +223,25 @@ public class SocialDAO {
         }
     }
 
+    @Override
+    public void removeFollow(Integer followerId, Integer targetId) {
+        Transaction tx = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            tx = session.beginTransaction();
+            Abonnement existing = session.get(Abonnement.class, new AbonnementId(followerId, targetId));
+            if (existing != null) {
+                session.remove(existing);
+            }
+            tx.commit();
+        } catch (RuntimeException ex) {
+            if (tx != null && tx.isActive()) {
+                tx.rollback();
+            }
+            throw ex;
+        }
+    }
+
+    @Override
     public List<SuggestionView> findSuggestions(Integer currentUserId, int limit) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<Utilisateur> users = session.createQuery(

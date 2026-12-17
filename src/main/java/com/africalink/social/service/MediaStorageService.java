@@ -4,10 +4,10 @@ import com.africalink.social.dao.PublicationDAO;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -22,6 +22,14 @@ public class MediaStorageService {
             System.getProperty("user.home"), "africalink-uploads", "avatars");
     public static final Path DEFAULT_MEDIA_DIR = Paths.get(
             System.getProperty("user.home"), "africalink-uploads", "media");
+
+    public static final long MAX_AVATAR_BYTES = 5L * 1024 * 1024;
+    public static final long MAX_MEDIA_BYTES = 25L * 1024 * 1024;
+
+    public static final String ERROR_AVATAR_TOO_LARGE =
+            "L'image est trop volumineuse (taille maximale autorisée : 5 Mo).";
+    public static final String ERROR_MEDIA_TOO_LARGE =
+            "Le fichier est trop volumineux (taille maximale autorisée : 25 Mo).";
 
     private static final Pattern SAFE_AVATAR_NAME =
             Pattern.compile("^[a-zA-Z0-9_-]+\\.(jpg|jpeg|png|webp|gif)$");
@@ -77,8 +85,22 @@ public class MediaStorageService {
      */
     public String saveAvatar(Integer userId, String contentType, InputStream data)
             throws AuthException, IOException {
+        return saveAvatar(userId, contentType, -1L, data);
+    }
+
+    /**
+     * Valide (type et taille max 5 Mo) et enregistre une photo de profil sur disque.
+     */
+    public String saveAvatar(Integer userId, String contentType, long sizeBytes, InputStream data)
+            throws AuthException, IOException {
         if (userId == null || data == null) {
             throw new AuthException("Veuillez sélectionner une image (JPG, PNG, WEBP ou GIF).");
+        }
+        if (sizeBytes == 0) {
+            throw new AuthException("Veuillez sélectionner une image (JPG, PNG, WEBP ou GIF).");
+        }
+        if (sizeBytes > MAX_AVATAR_BYTES) {
+            throw new AuthException(ERROR_AVATAR_TOO_LARGE);
         }
         String ext = contentType == null ? null : ALLOWED_AVATAR_MIME_EXT.get(contentType.toLowerCase());
         if (ext == null) {
@@ -92,18 +114,21 @@ public class MediaStorageService {
             throw new AuthException("Nom de fichier invalide.");
         }
 
-        Files.copy(data, destination, StandardCopyOption.REPLACE_EXISTING);
+        copyWithLimit(data, destination, MAX_AVATAR_BYTES, ERROR_AVATAR_TOO_LARGE);
         return "/media/avatars/" + filename;
     }
 
     /**
-     * Valide et enregistre un fichier joint à une publication sur disque.
+     * Valide (type et taille max 25 Mo) et enregistre un fichier joint à une publication sur disque.
      */
     public SavedMedia savePublicationMedia(Integer userId, String submittedFileName,
                                            String rawContentType, long sizeBytes, InputStream data)
             throws AuthException, IOException {
         if (userId == null || data == null || sizeBytes <= 0) {
             throw new AuthException("Fichier invalide ou vide.");
+        }
+        if (sizeBytes > MAX_MEDIA_BYTES) {
+            throw new AuthException(ERROR_MEDIA_TOO_LARGE);
         }
 
         String originalName = submittedFileName == null || submittedFileName.isBlank()
@@ -127,8 +152,8 @@ public class MediaStorageService {
             throw new AuthException("Nom de fichier invalide.");
         }
 
-        Files.copy(data, destination, StandardCopyOption.REPLACE_EXISTING);
-        return new SavedMedia(originalName, "/media/files/" + storedFilename, mimeType, sizeBytes);
+        long written = copyWithLimit(data, destination, MAX_MEDIA_BYTES, ERROR_MEDIA_TOO_LARGE);
+        return new SavedMedia(originalName, "/media/files/" + storedFilename, mimeType, written);
     }
 
     /**
@@ -179,21 +204,33 @@ public class MediaStorageService {
     }
 
     private boolean canViewPublication(MediaAccessRepository.MediaPublicationAccess access, Integer requesterUserId) {
-        if (access.authorId() == null || requesterUserId == null) {
-            return false;
+        return PublicationVisibilityPolicy.canView(
+                access.authorId(),
+                access.visibility(),
+                requesterUserId,
+                () -> accessRepository.isFollower(requesterUserId, access.authorId()));
+    }
+
+    private static long copyWithLimit(InputStream in, Path destination, long maxBytes, String errorMessage)
+            throws AuthException, IOException {
+        long total = 0;
+        byte[] buffer = new byte[8192];
+        try (OutputStream out = Files.newOutputStream(destination)) {
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    out.close();
+                    Files.deleteIfExists(destination);
+                    throw new AuthException(errorMessage);
+                }
+                out.write(buffer, 0, read);
+            }
+        } catch (IOException ex) {
+            Files.deleteIfExists(destination);
+            throw ex;
         }
-        if (access.authorId().equals(requesterUserId)) {
-            return true;
-        }
-        String vis = access.visibility();
-        if ("public".equals(vis)) {
-            return true;
-        }
-        if ("abonnes".equals(vis)) {
-            return accessRepository.isFollower(requesterUserId, access.authorId());
-        }
-        // "prive" ou toute autre valeur : refusé aux non-auteurs
-        return false;
+        return total;
     }
 
     private Optional<StoredFile> resolveSafeFile(Path baseDir, String filename, String fallbackMime,

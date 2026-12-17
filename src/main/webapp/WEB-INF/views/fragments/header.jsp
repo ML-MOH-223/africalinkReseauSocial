@@ -73,9 +73,12 @@
                         <a href="${pageContext.request.contextPath}/profil" class="user-dropdown-item" role="menuitem">
                             Mon profil
                         </a>
-                        <a href="${pageContext.request.contextPath}/logout" class="user-dropdown-logout" role="menuitem">
-                            Se déconnecter
-                        </a>
+                        <form action="${pageContext.request.contextPath}/logout" method="post" class="logout-form">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
+                            <button type="submit" class="user-dropdown-logout logout-btn-reset" role="menuitem">
+                                Se déconnecter
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>

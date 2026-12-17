@@ -151,6 +151,19 @@ class MediaStorageServiceTest {
                 new ByteArrayInputStream("hello".getBytes(StandardCharsets.UTF_8))));
     }
 
+    @Test
+    void saveAvatarAndMedia_rejectOversizedFilesWithClearMessage() {
+        AuthException avatarEx = assertThrows(AuthException.class, () -> service.saveAvatar(
+                AUTHOR_ID, "image/png", MediaStorageService.MAX_AVATAR_BYTES + 1,
+                new ByteArrayInputStream(new byte[]{1})));
+        assertEquals(MediaStorageService.ERROR_AVATAR_TOO_LARGE, avatarEx.getMessage());
+
+        AuthException mediaEx = assertThrows(AuthException.class, () -> service.savePublicationMedia(
+                AUTHOR_ID, "video.mp4", "video/mp4", MediaStorageService.MAX_MEDIA_BYTES + 1,
+                new ByteArrayInputStream(new byte[]{1})));
+        assertEquals(MediaStorageService.ERROR_MEDIA_TOO_LARGE, mediaEx.getMessage());
+    }
+
     private static final class FakeMediaAccessRepository implements MediaAccessRepository {
         private final Map<String, MediaPublicationAccess> entries = new HashMap<>();
         private final Set<String> follows = new HashSet<>();

@@ -3838,3 +3838,20 @@ textarea {
         padding: 16px 12px 18px;
     }
 }
+
+
+/* Boutons de déconnexion en POST (protection CSRF) conservant l'aspect des liens */
+.logout-form {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.logout-btn-reset {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}

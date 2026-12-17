@@ -15,4 +15,9 @@
             <page-encoding>UTF-8</page-encoding>
         </jsp-property-group>
     </jsp-config>
+
+    <error-page>
+        <error-code>403</error-code>
+        <location>/WEB-INF/views/error-403.jsp</location>
+    </error-page>
 </web-app>

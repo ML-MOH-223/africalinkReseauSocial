@@ -48,6 +48,7 @@
                       action="${pageContext.request.contextPath}/login"
                       method="post"
                       novalidate>
+                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
 
                     <div class="form-group">
                         <label for="loginEmail">Adresse e-mail</label>

@@ -1,11 +1,10 @@
 package com.africalink.social.servlet;
 
-import com.africalink.social.dao.EvenementDAO;
-import com.africalink.social.dao.PublicationDAO;
-import com.africalink.social.dao.SocialDAO;
 import com.africalink.social.model.Utilisateur;
-import com.africalink.social.service.AuthException;
+import com.africalink.social.service.BusinessException;
+import com.africalink.social.service.FeedService;
 import com.africalink.social.service.MediaStorageService;
+import com.africalink.social.service.ProfilService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -19,8 +18,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Servlet du Fil d'actualité (/fil) connecté aux tables publications, fichiers,
- * medias_publications, reactions, commentaires, abonnements, signalements et evenements.
+ * Contrôleur du Fil d'actualité (/fil, /feed).
+ * Délègue toute la logique métier, la visibilité et l'upload à {@link FeedService} et {@link ProfilService}.
  */
 @WebServlet(name = "FeedServlet", urlPatterns = {"/fil", "/feed"})
 @MultipartConfig(
@@ -31,29 +30,25 @@ public class FeedServlet extends HttpServlet {
 
     private static final String FEED_VIEW = "/WEB-INF/views/fil.jsp";
 
-    private PublicationDAO publicationDAO;
-    private SocialDAO socialDAO;
-    private EvenementDAO evenementDAO;
-    private MediaStorageService mediaStorageService;
+    private FeedService feedService;
+    private ProfilService profilService;
 
     @Override
     public void init() {
-        this.publicationDAO = new PublicationDAO();
-        this.socialDAO = new SocialDAO();
-        this.evenementDAO = new EvenementDAO();
-        this.mediaStorageService = new MediaStorageService();
+        this.feedService = new FeedService();
+        this.profilService = new ProfilService();
     }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         Utilisateur currentUser = getCurrentUser(request);
-        String query = request.getParameter("q");
+        FeedService.FeedData data = feedService.loadFeed(currentUser.getIdUtilisateur(), request.getParameter("q"));
 
-        request.setAttribute("publications", publicationDAO.findFeedPublications(currentUser.getIdUtilisateur(), query));
-        request.setAttribute("suggestions", socialDAO.findSuggestions(currentUser.getIdUtilisateur(), 4));
-        request.setAttribute("upcomingEvents", evenementDAO.findUpcomingEvents(currentUser.getIdUtilisateur(), 3));
-        request.setAttribute("searchQuery", query == null ? "" : query.trim());
+        request.setAttribute("publications", data.publications());
+        request.setAttribute("suggestions", data.suggestions());
+        request.setAttribute("upcomingEvents", data.upcomingEvents());
+        request.setAttribute("searchQuery", data.searchQuery());
         request.setAttribute("activePage", "fil");
         request.setAttribute("pageTitle", "Fil d'actualité — AfricaLink-Social");
 
@@ -67,67 +62,83 @@ public class FeedServlet extends HttpServlet {
         Utilisateur currentUser = getCurrentUser(request);
         HttpSession session = request.getSession(false);
 
-        String action = request.getParameter("action");
+        String action;
+        String returnTo;
+        try {
+            action = request.getParameter("action");
+            returnTo = request.getParameter("returnTo");
+        } catch (IllegalStateException ex) {
+            if (session != null) {
+                session.setAttribute("feedError", MediaStorageService.ERROR_MEDIA_TOO_LARGE);
+            }
+            response.sendRedirect(request.getContextPath() + "/fil");
+            return;
+        }
+
         if (action == null || action.isBlank()) {
             action = "publish";
         }
 
+        String flashAttr = "/profil".equals(returnTo) ? "profileFlash" : "feedFlash";
+        String errorAttr = "/profil".equals(returnTo) ? "profileError" : "feedError";
+
         switch (action) {
             case "react" -> {
-                Integer pubId = parseInt(request.getParameter("publicationId"));
-                if (pubId != null) {
-                    publicationDAO.toggleReaction(pubId, currentUser.getIdUtilisateur());
+                try {
+                    feedService.toggleReaction(currentUser.getIdUtilisateur(), request.getParameter("publicationId"));
+                } catch (BusinessException ex) {
+                    setSessionMessage(session, errorAttr, ex.getMessage());
                 }
             }
             case "comment" -> {
-                Integer pubId = parseInt(request.getParameter("publicationId"));
-                String contenu = request.getParameter("contenu");
-                if (pubId != null && contenu != null && !contenu.trim().isEmpty()) {
-                    publicationDAO.addComment(pubId, currentUser.getIdUtilisateur(), contenu);
+                try {
+                    feedService.addComment(
+                            currentUser.getIdUtilisateur(),
+                            request.getParameter("publicationId"),
+                            request.getParameter("contenu"));
+                } catch (BusinessException ex) {
+                    setSessionMessage(session, errorAttr, ex.getMessage());
                 }
             }
             case "report" -> {
-                Integer pubId = parseInt(request.getParameter("publicationId"));
-                if (pubId != null) {
-                    publicationDAO.reportPublication(pubId, currentUser.getIdUtilisateur(), "Contenu inapproprié");
-                    if (session != null) {
-                        session.setAttribute("feedFlash", "Signalement enregistré en base de données.");
-                    }
+                try {
+                    feedService.reportPublication(
+                            currentUser.getIdUtilisateur(),
+                            request.getParameter("publicationId"),
+                            "Contenu inapproprié");
+                    setSessionMessage(session, flashAttr, "Signalement enregistré en base de données.");
+                } catch (BusinessException ex) {
+                    setSessionMessage(session, errorAttr, ex.getMessage());
                 }
             }
             case "follow" -> {
-                Integer targetId = parseInt(request.getParameter("targetUserId"));
-                if (targetId != null) {
-                    socialDAO.toggleFollow(currentUser.getIdUtilisateur(), targetId);
+                try {
+                    profilService.toggleFollow(currentUser.getIdUtilisateur(), request.getParameter("targetUserId"));
+                } catch (BusinessException ex) {
+                    setSessionMessage(session, errorAttr, ex.getMessage());
                 }
             }
             case "update" -> {
-                Integer pubId = parseInt(request.getParameter("publicationId"));
-                String contenu = request.getParameter("contenu");
-                String visibilite = request.getParameter("visibilite");
-                String flashAttr = "/profil".equals(request.getParameter("returnTo")) ? "profileFlash" : "feedFlash";
-                if (pubId != null && contenu != null && !contenu.trim().isEmpty()) {
-                    boolean updated = publicationDAO.updatePublication(
-                            pubId, currentUser.getIdUtilisateur(), contenu, visibilite);
-                    if (updated && session != null) {
-                        session.setAttribute(flashAttr, "Publication modifiée avec succès.");
-                    }
+                boolean updated = feedService.updatePublication(
+                        currentUser.getIdUtilisateur(),
+                        request.getParameter("publicationId"),
+                        request.getParameter("contenu"),
+                        request.getParameter("visibilite"));
+                if (updated) {
+                    setSessionMessage(session, flashAttr, "Publication modifiée avec succès.");
                 }
             }
             case "delete" -> {
-                Integer pubId = parseInt(request.getParameter("publicationId"));
-                String flashAttr = "/profil".equals(request.getParameter("returnTo")) ? "profileFlash" : "feedFlash";
-                if (pubId != null) {
-                    boolean deleted = publicationDAO.deletePublication(pubId, currentUser.getIdUtilisateur());
-                    if (deleted && session != null) {
-                        session.setAttribute(flashAttr, "Publication supprimée.");
-                    }
+                boolean deleted = feedService.deletePublication(
+                        currentUser.getIdUtilisateur(),
+                        request.getParameter("publicationId"));
+                if (deleted) {
+                    setSessionMessage(session, flashAttr, "Publication supprimée.");
                 }
             }
             default -> handlePublish(request, session, currentUser);
         }
 
-        String returnTo = request.getParameter("returnTo");
         if ("/profil".equals(returnTo)) {
             response.sendRedirect(request.getContextPath() + "/profil");
         } else {
@@ -137,70 +148,50 @@ public class FeedServlet extends HttpServlet {
 
     private void handlePublish(HttpServletRequest request, HttpSession session, Utilisateur currentUser)
             throws ServletException, IOException {
-        String contenu = request.getParameter("contenu");
-        String visibilite = request.getParameter("visibilite");
         Part mediaPart = null;
-
         if (request.getContentType() != null && request.getContentType().toLowerCase().startsWith("multipart/")) {
-            mediaPart = request.getPart("mediaFile");
-        }
-
-        boolean hasText = contenu != null && !contenu.trim().isEmpty();
-        boolean hasFile = mediaPart != null && mediaPart.getSize() > 0;
-
-        if (!hasText && !hasFile) {
-            if (session != null) {
-                session.setAttribute("feedError", "Écrivez un message ou joignez un fichier avant de publier.");
-            }
-            return;
-        }
-
-        MediaStorageService.SavedMedia savedMedia = null;
-        if (hasFile) {
-            try (InputStream in = mediaPart.getInputStream()) {
-                savedMedia = mediaStorageService.savePublicationMedia(
-                        currentUser.getIdUtilisateur(),
-                        mediaPart.getSubmittedFileName(),
-                        mediaPart.getContentType(),
-                        mediaPart.getSize(),
-                        in);
-            } catch (AuthException ex) {
-                if (session != null) {
-                    session.setAttribute("feedError", ex.getMessage());
-                }
+            try {
+                mediaPart = request.getPart("mediaFile");
+            } catch (IllegalStateException ex) {
+                setSessionMessage(session, "feedError", MediaStorageService.ERROR_MEDIA_TOO_LARGE);
                 return;
             }
         }
 
-        String finalContent = hasText
-                ? contenu.trim()
-                : "A partagé un fichier : " + savedMedia.originalName();
-        publicationDAO.createPublicationWithMedia(
-                currentUser.getIdUtilisateur(),
-                finalContent,
-                visibilite,
-                savedMedia != null ? savedMedia.originalName() : null,
-                savedMedia != null ? savedMedia.storedUrl() : null,
-                savedMedia != null ? savedMedia.contentType() : null,
-                savedMedia != null ? savedMedia.sizeBytes() : null);
+        try {
+            if (mediaPart != null && mediaPart.getSize() > 0) {
+                try (InputStream in = mediaPart.getInputStream()) {
+                    FeedService.MediaUpload upload = new FeedService.MediaUpload(
+                            mediaPart.getSubmittedFileName(),
+                            mediaPart.getContentType(),
+                            mediaPart.getSize(),
+                            in);
+                    feedService.publish(
+                            currentUser.getIdUtilisateur(),
+                            request.getParameter("contenu"),
+                            request.getParameter("visibilite"),
+                            upload);
+                }
+            } else {
+                feedService.publish(
+                        currentUser.getIdUtilisateur(),
+                        request.getParameter("contenu"),
+                        request.getParameter("visibilite"),
+                        null);
+            }
+            setSessionMessage(session, "feedFlash", "Votre publication a été enregistrée.");
+        } catch (BusinessException ex) {
+            setSessionMessage(session, "feedError", ex.getMessage());
+        }
+    }
 
+    private static void setSessionMessage(HttpSession session, String key, String value) {
         if (session != null) {
-            session.setAttribute("feedFlash", "Votre publication a été enregistrée.");
+            session.setAttribute(key, value);
         }
     }
 
     private static Utilisateur getCurrentUser(HttpServletRequest request) {
         return (Utilisateur) request.getSession(false).getAttribute("utilisateur");
-    }
-
-    private static Integer parseInt(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return Integer.valueOf(raw.trim());
-        } catch (NumberFormatException ex) {
-            return null;
-        }
     }
 }

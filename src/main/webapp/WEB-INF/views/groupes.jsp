@@ -50,6 +50,7 @@
                         </div>
                     </div>
                     <form action="${pageContext.request.contextPath}/groupes" method="post">
+                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                         <input type="hidden" name="action" value="toggle">
                         <input type="hidden" name="groupId" value="${g.idGroupe}">
                         <button type="submit" class="btn-participate ${g.member ? 'is-registered' : ''}">
@@ -77,6 +78,7 @@
             <h2 class="create-event-title">Créer un groupe</h2>
 
             <form action="${pageContext.request.contextPath}/groupes" method="post" class="auth-form">
+                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                 <input type="hidden" name="action" value="create">
 
                 <div class="form-group">

@@ -1,6 +1,7 @@
 package com.africalink.social.service;
 
 import com.africalink.social.dao.GroupeDAO;
+import com.africalink.social.dto.GroupeView;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,11 +26,11 @@ public class GroupeService {
         this.groupeRepository = groupeRepository;
     }
 
-    public List<GroupeDAO.GroupeView> listVisibleGroups(Integer currentUserId) {
+    public List<GroupeView> listVisibleGroups(Integer currentUserId) {
         return groupeRepository.findVisibleGroups(currentUserId);
     }
 
-    public List<GroupeDAO.GroupeView> listUserGroups(Integer userId) {
+    public List<GroupeView> listUserGroups(Integer userId) {
         return groupeRepository.findUserGroups(userId);
     }
 

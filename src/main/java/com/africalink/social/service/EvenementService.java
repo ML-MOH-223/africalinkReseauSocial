@@ -1,6 +1,7 @@
 package com.africalink.social.service;
 
 import com.africalink.social.dao.EvenementDAO;
+import com.africalink.social.dto.EvenementView;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -24,15 +25,15 @@ public class EvenementService {
         this.evenementRepository = evenementRepository;
     }
 
-    public List<EvenementDAO.EvenementView> listAllEvents(Integer currentUserId) {
+    public List<EvenementView> listAllEvents(Integer currentUserId) {
         return evenementRepository.findAllEvents(currentUserId);
     }
 
-    public List<EvenementDAO.EvenementView> listUpcomingEvents(Integer currentUserId, int limit) {
+    public List<EvenementView> listUpcomingEvents(Integer currentUserId, int limit) {
         return evenementRepository.findUpcomingEvents(currentUserId, limit);
     }
 
-    public List<EvenementDAO.EvenementView> listUserEvents(Integer userId) {
+    public List<EvenementView> listUserEvents(Integer userId) {
         return evenementRepository.findUserEvents(userId);
     }
 

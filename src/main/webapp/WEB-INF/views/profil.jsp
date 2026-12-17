@@ -40,9 +40,10 @@
                             </c:choose>
                         </span>
                         <form id="avatarUploadForm"
-                              action="${pageContext.request.contextPath}/profil"
+                              action="${pageContext.request.contextPath}/profil?csrfToken=${sessionScope.csrfToken}"
                               method="post"
                               enctype="multipart/form-data">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <input type="hidden" name="action" value="uploadPhoto">
                             <input type="file"
                                    id="avatarFileInput"
@@ -114,7 +115,8 @@
                 <h2>Modifier le profil</h2>
                 <button type="button" class="close-edit-btn" id="closeEditProfileBtn" aria-label="Fermer">&times;</button>
             </div>
-            <form action="${pageContext.request.contextPath}/profil" method="post" enctype="multipart/form-data" class="auth-form">
+            <form action="${pageContext.request.contextPath}/profil?csrfToken=${sessionScope.csrfToken}" method="post" enctype="multipart/form-data" class="auth-form">
+                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                 <div class="form-group">
                     <label for="editPhotoFile">Photo de profil (JPG, PNG, WEBP — 5 Mo max)</label>
                     <input type="file"
@@ -214,6 +216,7 @@
                                     <form action="${pageContext.request.contextPath}/fil"
                                           method="post"
                                           onsubmit="return confirm('Voulez-vous vraiment supprimer cette publication ?');">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="publicationId" value="${pub.idPublication}">
                                         <input type="hidden" name="returnTo" value="/profil">
@@ -232,6 +235,7 @@
                             <p class="post-text"><c:out value="${pub.contenu}" /></p>
 
                             <form action="${pageContext.request.contextPath}/fil" method="post" class="post-edit-form is-hidden">
+                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                 <input type="hidden" name="action" value="update">
                                 <input type="hidden" name="publicationId" value="${pub.idPublication}">
                                 <input type="hidden" name="returnTo" value="/profil">
@@ -274,6 +278,7 @@
 
                             <div class="post-actions">
                                 <form action="${pageContext.request.contextPath}/fil" method="post">
+                                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                     <input type="hidden" name="action" value="react">
                                     <input type="hidden" name="publicationId" value="${pub.idPublication}">
                                     <input type="hidden" name="returnTo" value="/profil">
@@ -293,6 +298,7 @@
                             </div>
 
                             <form action="${pageContext.request.contextPath}/fil" method="post" class="comment-form is-hidden">
+                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                 <input type="hidden" name="action" value="comment">
                                 <input type="hidden" name="publicationId" value="${pub.idPublication}">
                                 <input type="hidden" name="returnTo" value="/profil">

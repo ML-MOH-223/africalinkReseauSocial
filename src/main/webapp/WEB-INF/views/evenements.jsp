@@ -57,6 +57,7 @@
                         </c:when>
                         <c:otherwise>
                             <form action="${pageContext.request.contextPath}/evenements" method="post">
+                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                 <input type="hidden" name="action" value="toggle">
                                 <input type="hidden" name="eventId" value="${ev.idEvenement}">
                                 <button type="submit" class="btn-participate ${ev.registered ? 'is-registered' : ''}">
@@ -80,6 +81,7 @@
             <h2 class="create-event-title">Créer un événement</h2>
 
             <form action="${pageContext.request.contextPath}/evenements" method="post" class="auth-form">
+                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                 <input type="hidden" name="action" value="create">
 
                 <div class="form-group">

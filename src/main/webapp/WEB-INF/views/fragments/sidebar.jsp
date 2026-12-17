@@ -39,12 +39,15 @@
 
         <div class="sidebar-divider" role="separator"></div>
 
-        <a href="${pageContext.request.contextPath}/logout" class="sidebar-link sidebar-link-logout">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                <path d="M16 17l5-5-5-5M21 12H9"/>
-            </svg>
-            <span>Déconnexion</span>
-        </a>
+        <form action="${pageContext.request.contextPath}/logout" method="post" class="logout-form">
+            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
+            <button type="submit" class="sidebar-link sidebar-link-logout logout-btn-reset">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                    <path d="M16 17l5-5-5-5M21 12H9"/>
+                </svg>
+                <span>Déconnexion</span>
+            </button>
+        </form>
     </nav>
 </aside>

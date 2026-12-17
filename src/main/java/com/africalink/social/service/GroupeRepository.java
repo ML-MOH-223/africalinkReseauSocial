@@ -1,6 +1,6 @@
 package com.africalink.social.service;
 
-import com.africalink.social.dao.GroupeDAO;
+import com.africalink.social.dto.GroupeView;
 
 import java.util.List;
 import java.util.Optional;
@@ -13,9 +13,9 @@ public interface GroupeRepository {
     record GroupeAccessInfo(Integer idGroupe, String visibilite, Integer createurId) {
     }
 
-    List<GroupeDAO.GroupeView> findVisibleGroups(Integer currentUserId);
+    List<GroupeView> findVisibleGroups(Integer currentUserId);
 
-    List<GroupeDAO.GroupeView> findUserGroups(Integer userId);
+    List<GroupeView> findUserGroups(Integer userId);
 
     Optional<GroupeAccessInfo> findGroupAccessInfo(Integer groupId);
 

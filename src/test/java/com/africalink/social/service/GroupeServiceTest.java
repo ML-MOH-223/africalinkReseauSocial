@@ -1,6 +1,6 @@
 package com.africalink.social.service;
 
-import com.africalink.social.dao.GroupeDAO;
+import com.africalink.social.dto.GroupeView;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -126,12 +126,12 @@ class GroupeServiceTest {
         }
 
         @Override
-        public List<GroupeDAO.GroupeView> findVisibleGroups(Integer currentUserId) {
+        public List<GroupeView> findVisibleGroups(Integer currentUserId) {
             return List.of();
         }
 
         @Override
-        public List<GroupeDAO.GroupeView> findUserGroups(Integer userId) {
+        public List<GroupeView> findUserGroups(Integer userId) {
             return List.of();
         }
 

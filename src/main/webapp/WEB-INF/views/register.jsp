@@ -38,6 +38,7 @@
               action="${pageContext.request.contextPath}/register"
               method="post"
               novalidate>
+            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
 
             <div class="form-row">
                 <div class="form-group">

@@ -1,5 +1,6 @@
-package com.africalink.social.util;
+package com.africalink.social.listener;
 
+import com.africalink.social.util.HibernateUtil;
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
 import jakarta.servlet.annotation.WebListener;

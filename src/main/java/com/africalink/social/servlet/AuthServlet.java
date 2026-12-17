@@ -1,10 +1,11 @@
 package com.africalink.social.servlet;
 
-import com.africalink.social.dao.SocialDAO;
 import com.africalink.social.model.ProfilSocial;
 import com.africalink.social.model.Utilisateur;
 import com.africalink.social.service.AuthException;
 import com.africalink.social.service.AuthService;
+import com.africalink.social.service.CsrfTokenManager;
+import com.africalink.social.service.ProfilService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -35,10 +36,12 @@ public class AuthServlet extends HttpServlet {
     private static final String SESSION_USER_KEY = "utilisateur";
 
     private AuthService authService;
+    private ProfilService profilService;
 
     @Override
     public void init() {
         this.authService = new AuthService();
+        this.profilService = new ProfilService();
     }
 
     @Override
@@ -47,11 +50,8 @@ public class AuthServlet extends HttpServlet {
         String path = request.getServletPath();
 
         if ("/logout".equals(path)) {
-            HttpSession session = request.getSession(false);
-            if (session != null) {
-                session.invalidate();
-            }
-            response.sendRedirect(request.getContextPath() + "/login");
+            // La déconnexion se fait uniquement en POST protégé par CSRF
+            response.sendRedirect(request.getContextPath() + (isAuthenticated(request) ? HOME_URL : "/login"));
             return;
         }
 
@@ -67,6 +67,15 @@ public class AuthServlet extends HttpServlet {
 
         if (isAuthenticated(request)) {
             response.sendRedirect(request.getContextPath() + HOME_URL);
+            return;
+        }
+
+        if ("/logout".equals(path)) {
+            HttpSession session = request.getSession(false);
+            if (session != null) {
+                session.invalidate();
+            }
+            response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
 
@@ -88,6 +97,15 @@ public class AuthServlet extends HttpServlet {
             throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
         String path = request.getServletPath();
+
+        if ("/logout".equals(path)) {
+            HttpSession session = request.getSession(false);
+            if (session != null) {
+                session.invalidate();
+            }
+            response.sendRedirect(request.getContextPath() + "/login");
+            return;
+        }
 
         if ("/register".equals(path) || "/inscription".equals(path)) {
             handleRegister(request, response);
@@ -160,6 +178,7 @@ public class AuthServlet extends HttpServlet {
             existing.invalidate();
         }
         HttpSession session = request.getSession(true);
+        session.setAttribute(CsrfTokenManager.SESSION_ATTR, CsrfTokenManager.generateToken());
         session.setAttribute(SESSION_USER_KEY, utilisateur);
         session.setAttribute("userFullName", utilisateur.getNomComplet());
         session.setAttribute("userInitials", utilisateur.getInitiales());
@@ -170,10 +189,9 @@ public class AuthServlet extends HttpServlet {
                 utilisateur.getVille() != null ? utilisateur.getVille() : "");
         session.setAttribute("userHandle", deriveHandle(utilisateur));
         try {
-            ProfilSocial profil = new SocialDAO().findOrCreateProfil(utilisateur);
+            ProfilSocial profil = profilService.findOrCreateProfil(utilisateur);
             if (profil.getPseudo() != null && !profil.getPseudo().isBlank()) {
-                String pseudo = profil.getPseudo();
-                session.setAttribute("userHandle", pseudo.startsWith("@") ? pseudo : "@" + pseudo);
+                session.setAttribute("userHandle", ProfilService.formatHandle(profil.getPseudo()));
             }
             session.setAttribute("userPhotoUrl", profil.getPhotoProfil());
         } catch (RuntimeException ignored) {

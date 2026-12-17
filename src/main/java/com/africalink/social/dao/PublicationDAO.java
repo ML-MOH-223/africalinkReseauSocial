@@ -1,5 +1,8 @@
 package com.africalink.social.dao;
 
+import com.africalink.social.dto.CommentView;
+import com.africalink.social.dto.MediaView;
+import com.africalink.social.dto.PublicationView;
 import com.africalink.social.model.Abonnement;
 import com.africalink.social.model.AbonnementId;
 import com.africalink.social.model.Commentaire;
@@ -10,7 +13,8 @@ import com.africalink.social.model.Publication;
 import com.africalink.social.model.Reaction;
 import com.africalink.social.model.Signalement;
 import com.africalink.social.model.Utilisateur;
-import com.africalink.social.service.MediaAccessRepository;
+import com.africalink.social.service.PublicationRepository;
+import com.africalink.social.service.PublicationVisibilityPolicy;
 import com.africalink.social.util.DateFormatUtil;
 import com.africalink.social.util.HibernateUtil;
 import org.hibernate.Session;
@@ -27,169 +31,14 @@ import java.util.Set;
 /**
  * DAO complet pour les publications, réactions, commentaires et signalements.
  */
-public class PublicationDAO implements MediaAccessRepository {
+public class PublicationDAO implements PublicationRepository {
 
-    public static class CommentView {
-        private final String auteurNom;
-        private final String auteurInitiales;
-        private final String contenu;
-
-        public CommentView(String auteurNom, String auteurInitiales, String contenu) {
-            this.auteurNom = auteurNom;
-            this.auteurInitiales = auteurInitiales;
-            this.contenu = contenu;
-        }
-
-        public String getAuteurNom() {
-            return auteurNom;
-        }
-
-        public String getAuteurInitiales() {
-            return auteurInitiales;
-        }
-
-        public String getContenu() {
-            return contenu;
-        }
-    }
-
-    public static class MediaView {
-        private final String url;
-        private final String nomFichier;
-        private final String typeMime;
-
-        public MediaView(String url, String nomFichier, String typeMime) {
-            this.url = url;
-            this.nomFichier = nomFichier;
-            this.typeMime = typeMime == null ? "" : typeMime.toLowerCase();
-        }
-
-        public String getUrl() {
-            return url;
-        }
-
-        public String getNomFichier() {
-            return nomFichier;
-        }
-
-        public String getTypeMime() {
-            return typeMime;
-        }
-
-        public boolean isImage() {
-            return typeMime.startsWith("image/");
-        }
-
-        public boolean isVideo() {
-            return typeMime.startsWith("video/");
-        }
-    }
-
-    public static class PublicationView {
-        private final Integer idPublication;
-        private final Integer auteurId;
-        private final String auteurNom;
-        private final String auteurInitiales;
-        private final String auteurPhotoUrl;
-        private final String auteurHandle;
-        private final String auteurPays;
-        private final String contenu;
-        private final String visibilite;
-        private final String dateRelative;
-        private final long reactionsCount;
-        private final boolean likedByMe;
-        private final List<CommentView> commentaires;
-        private final List<MediaView> medias;
-
-        public PublicationView(Integer idPublication, Integer auteurId, String auteurNom,
-                               String auteurInitiales, String auteurPhotoUrl, String auteurHandle, String auteurPays,
-                               String contenu, String visibilite, String dateRelative,
-                               long reactionsCount, boolean likedByMe,
-                               List<CommentView> commentaires, List<MediaView> medias) {
-            this.idPublication = idPublication;
-            this.auteurId = auteurId;
-            this.auteurNom = auteurNom;
-            this.auteurInitiales = auteurInitiales;
-            this.auteurPhotoUrl = auteurPhotoUrl;
-            this.auteurHandle = auteurHandle;
-            this.auteurPays = auteurPays;
-            this.contenu = contenu;
-            this.visibilite = visibilite;
-            this.dateRelative = dateRelative;
-            this.reactionsCount = reactionsCount;
-            this.likedByMe = likedByMe;
-            this.commentaires = commentaires;
-            this.medias = medias;
-        }
-
-        public Integer getIdPublication() {
-            return idPublication;
-        }
-
-        public Integer getAuteurId() {
-            return auteurId;
-        }
-
-        public String getAuteurNom() {
-            return auteurNom;
-        }
-
-        public String getAuteurInitiales() {
-            return auteurInitiales;
-        }
-
-        public String getAuteurPhotoUrl() {
-            return auteurPhotoUrl;
-        }
-
-        public String getAuteurHandle() {
-            return auteurHandle;
-        }
-
-        public String getAuteurPays() {
-            return auteurPays;
-        }
-
-        public String getContenu() {
-            return contenu;
-        }
-
-        public String getVisibilite() {
-            return visibilite;
-        }
-
-        public String getDateRelative() {
-            return dateRelative;
-        }
-
-        public long getReactionsCount() {
-            return reactionsCount;
-        }
-
-        public boolean isLikedByMe() {
-            return likedByMe;
-        }
-
-        public List<CommentView> getCommentaires() {
-            return commentaires;
-        }
-
-        public int getCommentairesCount() {
-            return commentaires.size();
-        }
-
-        public List<MediaView> getMedias() {
-            return medias;
-        }
-    }
-
+    @Override
     public List<PublicationView> findFeedPublications(Integer currentUserId, String searchQuery) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<Publication> pubs = session.createQuery(
-                            "FROM Publication p WHERE p.visibilite = 'public' OR p.auteur.idUtilisateur = :uid "
-                                    + "OR (p.visibilite = 'abonnes' AND p.auteur.idUtilisateur IN "
-                                    + "(SELECT a.id.idAbonnement FROM Abonnement a WHERE a.id.idAbonne = :uid)) "
-                                    + "ORDER BY p.datePublication DESC, p.idPublication DESC",
+                            "FROM Publication p WHERE " + PublicationVisibilityPolicy.HQL_VISIBLE_PREDICATE
+                                    + " ORDER BY p.datePublication DESC, p.idPublication DESC",
                             Publication.class)
                     .setParameter("uid", currentUserId)
                     .setMaxResults(50)
@@ -240,13 +89,11 @@ public class PublicationDAO implements MediaAccessRepository {
         createPublicationWithMedia(authorId, contenu, visibilite, null, null, null, null);
     }
 
+    @Override
     public void createPublicationWithMedia(Integer authorId, String contenu, String visibilite,
                                            String nomFichier, String urlStockage,
                                            String typeMime, Long tailleOctets) {
-        String cleanVis = "public";
-        if ("abonnes".equals(visibilite) || "prive".equals(visibilite)) {
-            cleanVis = visibilite;
-        }
+        String cleanVis = PublicationVisibilityPolicy.normalize(visibilite);
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
@@ -348,12 +195,10 @@ public class PublicationDAO implements MediaAccessRepository {
         }
     }
 
+    @Override
     public boolean updatePublication(Integer publicationId, Integer authorId,
                                      String newContenu, String newVisibilite) {
-        String cleanVis = "public";
-        if ("abonnes".equals(newVisibilite) || "prive".equals(newVisibilite)) {
-            cleanVis = newVisibilite;
-        }
+        String cleanVis = PublicationVisibilityPolicy.normalize(newVisibilite);
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
@@ -392,6 +237,23 @@ public class PublicationDAO implements MediaAccessRepository {
                 tx.rollback();
             }
             throw ex;
+        }
+    }
+
+    @Override
+    public Optional<PublicationAccessInfo> findPublicationAccess(Integer publicationId) {
+        if (publicationId == null) {
+            return Optional.empty();
+        }
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Publication pub = session.get(Publication.class, publicationId);
+            if (pub == null || pub.getAuteur() == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new PublicationAccessInfo(
+                    pub.getIdPublication(),
+                    pub.getAuteur().getIdUtilisateur(),
+                    pub.getVisibilite()));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.africalink.social.dao;
 
+import com.africalink.social.dto.GroupeView;
 import com.africalink.social.model.Groupe;
 import com.africalink.social.model.MembreGroupe;
 import com.africalink.social.model.MembreGroupeId;
@@ -21,55 +22,6 @@ import java.util.Set;
  * DAO pour les groupes (`groupes`) et leurs membres (`membres_groupes`).
  */
 public class GroupeDAO implements GroupeRepository {
-
-    public static class GroupeView {
-        private final Integer idGroupe;
-        private final String nom;
-        private final String description;
-        private final String visibilite;
-        private final String createurNom;
-        private final long membresCount;
-        private final boolean member;
-
-        public GroupeView(Integer idGroupe, String nom, String description, String visibilite,
-                          String createurNom, long membresCount, boolean member) {
-            this.idGroupe = idGroupe;
-            this.nom = nom;
-            this.description = description;
-            this.visibilite = visibilite;
-            this.createurNom = createurNom;
-            this.membresCount = membresCount;
-            this.member = member;
-        }
-
-        public Integer getIdGroupe() {
-            return idGroupe;
-        }
-
-        public String getNom() {
-            return nom;
-        }
-
-        public String getDescription() {
-            return description;
-        }
-
-        public String getVisibilite() {
-            return visibilite;
-        }
-
-        public String getCreateurNom() {
-            return createurNom;
-        }
-
-        public long getMembresCount() {
-            return membresCount;
-        }
-
-        public boolean isMember() {
-            return member;
-        }
-    }
 
     @Override
     public List<GroupeView> findVisibleGroups(Integer currentUserId) {
