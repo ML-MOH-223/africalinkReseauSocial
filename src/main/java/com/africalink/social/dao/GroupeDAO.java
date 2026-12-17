@@ -4,6 +4,7 @@ import com.africalink.social.model.Groupe;
 import com.africalink.social.model.MembreGroupe;
 import com.africalink.social.model.MembreGroupeId;
 import com.africalink.social.model.Utilisateur;
+import com.africalink.social.service.GroupeRepository;
 import com.africalink.social.util.HibernateUtil;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -13,12 +14,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * DAO pour les groupes (`groupes`) et leurs membres (`membres_groupes`).
  */
-public class GroupeDAO {
+public class GroupeDAO implements GroupeRepository {
 
     public static class GroupeView {
         private final Integer idGroupe;
@@ -69,16 +71,24 @@ public class GroupeDAO {
         }
     }
 
-    public List<GroupeView> findAllGroups(Integer currentUserId) {
+    @Override
+    public List<GroupeView> findVisibleGroups(Integer currentUserId) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<Groupe> groupes = session.createQuery(
-                            "FROM Groupe g ORDER BY g.dateCreation DESC, g.idGroupe DESC",
+                            "FROM Groupe g WHERE g.visibilite <> 'prive' "
+                                    + "OR g.createur.idUtilisateur = :uid "
+                                    + "OR g.idGroupe IN ("
+                                    + "  SELECT mg.id.idGroupe FROM MembreGroupe mg WHERE mg.id.idUtilisateur = :uid"
+                                    + ") "
+                                    + "ORDER BY g.dateCreation DESC, g.idGroupe DESC",
                             Groupe.class)
+                    .setParameter("uid", currentUserId)
                     .list();
             return toViews(session, groupes, currentUserId);
         }
     }
 
+    @Override
     public List<GroupeView> findUserGroups(Integer userId) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<Groupe> groupes = session.createQuery(
@@ -92,6 +102,27 @@ public class GroupeDAO {
         }
     }
 
+    @Override
+    public Optional<GroupeAccessInfo> findGroupAccessInfo(Integer groupId) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Groupe g = session.get(Groupe.class, groupId);
+            if (g == null) {
+                return Optional.empty();
+            }
+            Integer creatorId = g.getCreateur() != null ? g.getCreateur().getIdUtilisateur() : null;
+            return Optional.of(new GroupeAccessInfo(g.getIdGroupe(), g.getVisibilite(), creatorId));
+        }
+    }
+
+    @Override
+    public Optional<String> findMemberRole(Integer groupId, Integer userId) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            MembreGroupe existing = session.get(MembreGroupe.class, new MembreGroupeId(groupId, userId));
+            return existing == null ? Optional.empty() : Optional.ofNullable(existing.getRole());
+        }
+    }
+
+    @Override
     public void createGroup(Integer creatorId, String nom, String description, String visibilite) {
         String cleanVis = "prive".equals(visibilite) ? "prive" : "public";
         Transaction tx = null;
@@ -116,16 +147,32 @@ public class GroupeDAO {
         }
     }
 
-    public void toggleMembership(Integer groupId, Integer userId) {
+    @Override
+    public void addMember(Integer groupId, Integer userId, String role) {
         Transaction tx = null;
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             tx = session.beginTransaction();
             MembreGroupeId id = new MembreGroupeId(groupId, userId);
-            MembreGroupe existing = session.get(MembreGroupe.class, id);
+            if (session.get(MembreGroupe.class, id) == null) {
+                session.persist(new MembreGroupe(groupId, userId, role));
+            }
+            tx.commit();
+        } catch (RuntimeException ex) {
+            if (tx != null && tx.isActive()) {
+                tx.rollback();
+            }
+            throw ex;
+        }
+    }
+
+    @Override
+    public void removeMember(Integer groupId, Integer userId) {
+        Transaction tx = null;
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            tx = session.beginTransaction();
+            MembreGroupe existing = session.get(MembreGroupe.class, new MembreGroupeId(groupId, userId));
             if (existing != null) {
                 session.remove(existing);
-            } else {
-                session.persist(new MembreGroupe(groupId, userId, "membre"));
             }
             tx.commit();
         } catch (RuntimeException ex) {

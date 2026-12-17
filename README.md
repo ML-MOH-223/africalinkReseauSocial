@@ -7,7 +7,10 @@ Réseau social africain développé en **Jakarta EE 10** (Servlets, JSP, JSTL), 
 - **Authentification sécurisée** (`/register`, `/login`, `/logout`) : hachage BCrypt, session HTTP, filtre `AuthFilter` sur les pages privées.
 - **Fil d'actualité** (`/fil`) : publications (CRUD complet), pièces jointes (images, vidéos, documents), sélecteur d'emojis, réactions, commentaires, signalements et suggestions d'abonnements.
 - **Profil social** (`/profil`) : changement de photo de profil, édition des informations, compteurs et onglets (*Publications*, *Groupes*, *Événements*).
-- **Groupes** (`/groupes`) & **Événements** (`/evenements`) : création, filtrage et inscriptions persistés en base.
+- **Groupes** (`/groupes`) & **Événements** (`/evenements`) : création, filtrage et inscriptions persistés en base. Les groupes privés sont masqués aux non-membres et toute demande d'adhésion directe est refusée côté serveur.
+
+## À développer
+- **Invitation aux groupes privés** : le flux d'invitation / d'acceptation de nouveaux membres dans un groupe privé reste à développer (les membres actuels restent conservés et les non-membres ne peuvent pas rejoindre un groupe privé directement).
 
 ## Configuration locale
 1. Importez le schéma [src/main/resources/africalink.sql](src/main/resources/africalink.sql) dans MySQL / MariaDB (`africalink`).
